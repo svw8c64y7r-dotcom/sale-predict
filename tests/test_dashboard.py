@@ -1,0 +1,28 @@
+"""Streamlit AppTest verification across all 7 dashboard pages."""
+
+from __future__ import annotations
+
+from streamlit.testing.v1 import AppTest
+
+
+PAGES = [
+    "1. Overview Dashboard",
+    "2. Historical Sales Analysis",
+    "3. AI Model Training",
+    "4. Future Sales Prediction",
+    "5. Inventory Insights",
+    "6. Dataset Management",
+    "7. Model Performance",
+]
+
+
+def test_all_seven_dashboard_pages_render_without_exceptions() -> None:
+    """Every page in app.py must load, render widgets/charts, and raise no exceptions."""
+    at = AppTest.from_file("app.py", default_timeout=30)
+    at.run()
+    assert not at.exception, f"Initial page exception: {at.exception}"
+
+    for page_name in PAGES:
+        at.sidebar.radio[0].set_value(page_name).run()
+        assert not at.exception, f"Exception on page '{page_name}': {at.exception}"
+        assert len(at.markdown) > 0

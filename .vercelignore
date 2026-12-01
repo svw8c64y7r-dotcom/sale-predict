@@ -1,0 +1,14 @@
+.venv/
+venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+app.py
+dashboard/
+tests/
+.streamlit/
+outputs/forecasts/
+outputs/charts/
+.git/
+README.md
+requirements-streamlit.txt

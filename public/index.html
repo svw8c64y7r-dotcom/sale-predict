@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SalesForecast AI — Product Sales Prediction & Forecasting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #475569;
+      --subtle: #64748B;
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --success-bg: #ECFDF5;
+      --success-fg: #065F46;
+      --warn-bg: #FFFBEB;
+      --warn-fg: #92400E;
+      --danger-bg: #FEF2F2;
+      --danger-fg: #991B1B;
+      --info-bg: #EFF6FF;
+      --info-fg: #1D4ED8;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.25rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .brand p {
+      margin: 0.2rem 0 0;
+      font-size: 0.82rem;
+      color: var(--subtle);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 0.62rem 0.8rem;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-btn:hover {
+      background: #F1F5F9;
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background: #EFF6FF;
+      color: var(--primary);
+      border-color: #BFDBFE;
+      font-weight: 600;
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background: var(--border);
+    }
+
+    .status-box {
+      padding: 0.65rem 0.8rem;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 0.25rem 0.6rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-top: 0.35rem;
+    }
+
+    .pill-success { background: var(--success-bg); color: var(--success-fg); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger-fg); }
+    .pill-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .main-content {
+      flex: 1;
+      padding: 1.5rem 2rem 3rem;
+      max-width: 1380px;
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--info-bg);
+      color: var(--info-fg);
+      border: 1px solid #BFDBFE;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 0.55rem;
+    }
+
+    .banner {
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+      color: #F8FAFC;
+      padding: 1.25rem 1.5rem;
+      border-radius: 14px;
+      margin-bottom: 1.25rem;
+      border: 1px solid #334155;
+    }
+
+    .banner h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+    .banner p { margin: 0.35rem 0 0; font-size: 0.92rem; color: #CBD5E1; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+    }
+
+    .kpi-label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; color: var(--text); }
+    .kpi-sub { font-size: 0.8rem; color: var(--subtle); margin-top: 0.25rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .card h3 { margin: 0 0 0.75rem; font-size: 1.05rem; font-weight: 600; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 1rem;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      align-items: end;
+      margin-bottom: 1rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      min-width: 150px;
+    }
+
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    select, input[type="date"], input[type="number"], input[type="file"] {
+      padding: 0.5rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.88rem;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .btn {
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-primary { background: var(--primary); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #F1F5F9; color: var(--text); border-color: #CBD5E1; }
+    .btn-secondary:hover { background: #E2E8F0; }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 390px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid #F1F5F9;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #F8FAFC;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      z-index: 1;
+    }
+
+    .notice {
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      margin-bottom: 1rem;
+      border: 1px solid transparent;
+    }
+
+    .notice-info { background: var(--info-bg); color: #1E3A8A; border-color: #BFDBFE; }
+    .notice-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: #FDE68A; }
+    .notice-success { background: var(--success-bg); color: var(--success-fg); border-color: #A7F3D0; }
+    .notice-danger { background: var(--danger-bg); color: var(--danger-fg); border-color: #FECACA; }
+
+    .mobile-bar {
+      display: none;
+      padding: 0.75rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    @media (max-width: 920px) {
+      .app-shell { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        display: none;
+      }
+      .sidebar.open { display: flex; }
+      .mobile-bar { display: flex; }
+      .main-content { padding: 1rem; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-bar">
+    <strong>SalesForecast AI</strong>
+    <button class="btn btn-secondary" onclick="document.getElementById('sidebar').classList.toggle('open')">Menu</button>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <h2>SalesForecast AI</h2>
+        <p>Product Demand &amp; Inventory Analytics</p>
+      </div>
+      <div class="sidebar-divider"></div>
+      <nav class="nav-list" id="nav-list"></nav>
+      <div class="sidebar-divider"></div>
+      <div class="status-box">
+        <div><strong>Active Dataset</strong></div>
+        <div id="sb-dataset" style="color: var(--muted); word-break: break-all;">Loading...</div>
+        <div style="margin-top: 0.55rem;"><strong>Model Persistence Status</strong></div>
+        <div id="sb-model-status"></div>
+      </div>
+      <div class="notice notice-info" style="margin-bottom:0; font-size:0.78rem;">
+        <strong>Data Notice:</strong> Included dataset (<code>2021-01-01</code> to <code>2026-11-30</code>) contains <strong>synthetically generated</strong> daily sales figures, not real business transactions.
+      </div>
+    </aside>
+
+    <main class="main-content" id="page-root">
+      <div class="card">Loading SalesForecast AI workspace...</div>
+    </main>
+  </div>
+
+  <script>
+    const PAGES = [
+      { id: "overview", label: "1. Overview Dashboard" },
+      { id: "historical", label: "2. Historical Sales Analysis" },
+      { id: "training", label: "3. AI Model Training" },
+      { id: "forecast", label: "4. Future Sales Prediction" },
+      { id: "inventory", label: "5. Inventory Insights" },
+      { id: "dataset", label: "6. Dataset Management" },
+      { id: "performance", label: "7. Model Performance" },
+    ];
+
+    const PRODUCT_COLORS = {
+      Bread: "#2563EB",
+      Milk: "#0EA5E9",
+      Banana: "#F59E0B",
+      Biscuit: "#10B981",
+      Sugar: "#8B5CF6",
+    };
+
+    const ALGO_COLORS = {
+      "XGBoost": "#2563EB",
+      "Random Forest": "#10B981",
+      "Gradient Boosting": "#8B5CF6",
+      "Decision Tree": "#F59E0B",
+      "Baseline: Previous Week Same Day": "#64748B",
+      "Baseline: Previous Day": "#94A3B8",
+    };
+
+    let activePage = "overview";
+    let healthState = null;
+
+    function productColor(name, idx = 0) {
+      const palette = ["#2563EB", "#0EA5E9", "#10B981", "#F59E0B", "#8B5CF6", "#EC4899"];
+      return PRODUCT_COLORS[name] || palette[idx % palette.length];
+    }
+
+    function fmtNum(v) {
+      return Number(v ?? 0).toLocaleString("en-US");
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderHeader(title, subtitle, badge) {
+      return `
+        ${badge ? `<div class="badge">${escapeHtml(badge)}</div>` : ""}
+        <div class="banner">
+          <h1>${escapeHtml(title)}</h1>
+          <p>${escapeHtml(subtitle)}</p>
+        </div>
+      `;
+    }
+
+    function renderTable(rows, columns) {
+      if (!rows || rows.length === 0) {
+        return `<p style="color:var(--subtle); font-size:0.86rem;">No rows available.</p>`;
+      }
+      const cols = columns || Object.keys(rows[0]);
+      const head = cols.map(c => `<th>${escapeHtml(c.replace(/_/g, " "))}</th>`).join("");
+      const body = rows.map(r => {
+        const tds = cols.map(c => {
+          const val = r[c];
+          if (val === null || val === undefined) return "<td>—</td>";
+          if (typeof val === "boolean") return `<td>${val ? "Yes" : "No"}</td>`;
+          return `<td>${escapeHtml(val)}</td>`;
+        }).join("");
+        return `<tr>${tds}</tr>`;
+      }).join("");
+      return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+    }
+
+    function baseLayout(height = 380, extra = {}) {
+      return Object.assign({
+        height,
+        margin: { l: 48, r: 20, t: 44, b: 40 },
+        paper_bgcolor: "#FFFFFF",
+        plot_bgcolor: "#FFFFFF",
+        font: { family: "Inter, sans-serif", size: 12, color: "#0F172A" },
+        hovermode: "x unified",
+        legend: { orientation: "h", y: 1.08, x: 1, xanchor: "right" },
+        xaxis: { gridcolor: "#F1F5F9" },
+        yaxis: { gridcolor: "#F1F5F9" },
+      }, extra);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const resp = await fetch(url, options);
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || "Request failed");
+      }
+      return data;
+    }
+
+    async function refreshHealth() {
+      healthState = await apiFetch("/api/health");
+      document.getElementById("sb-dataset").textContent =
+        `${healthState.dataset_source_name} (${fmtNum(healthState.total_records)} rows)`;
+      const sbModel = document.getElementById("sb-model-status");
+      if (healthState.model_loaded) {
+        sbModel.innerHTML = `<span class="status-pill pill-success">Loaded (${healthState.trained_products.length} products)</span>` +
+          (healthState.needs_retrain ? `<div class="status-pill pill-warn">Retrain recommended</div>` : "");
+      } else {
+        sbModel.innerHTML = `<span class="status-pill pill-warn">No trained model loaded</span>`;
+      }
+    }
+
+    function renderNav() {
+      const nav = document.getElementById("nav-list");
+      nav.innerHTML = PAGES.map(p => `
+        <button class="nav-btn ${p.id === activePage ? "active" : ""}" onclick="navigate('${p.id}')">
+          ${escapeHtml(p.label)}
+        </button>
+      `).join("");
+    }
+
+    async function navigate(pageId) {
+      activePage = pageId;
+      renderNav();
+      document.getElementById("sidebar").classList.remove("open");
+      const root = document.getElementById("page-root");
+      root.innerHTML = `<div class="card">Loading ${escapeHtml(pageId)}...</div>`;
+      try {
+        await refreshHealth();
+        if (pageId === "overview") await renderOverview(root);
+        else if (pageId === "historical") await renderHistorical(root);
+        else if (pageId === "training") await renderTraining(root);
+        else if (pageId === "forecast") await renderForecast(root);
+        else if (pageId === "inventory") await renderInventory(root);
+        else if (pageId === "dataset") await renderDataset(root);
+        else if (pageId === "performance") await renderPerformance(root);
+      } catch (err) {
+        root.innerHTML = `<div class="notice notice-danger"><strong>Error:</strong> ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function renderOverview(root) {
+      const data = await apiFetch("/api/overview");
+      const k = data.kpis;
+      const sign = k.recent_delta_pct >= 0 ? "+" : "";
+      root.innerHTML = `
+        ${renderHeader(
+          "Overview Dashboard",
+          "Executive snapshot of historical daily product sales, demand distribution, and recent 30-day momentum.",
+          healthState.is_synthetic_data ? "Synthetic Historical Dataset • Business Intelligence Summary" : "Uploaded Dataset Summary"
+        )}
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Historical Sales</div><div class="kpi-value">${fmtNum(k.total_sales)} units</div></div>
+          <div class="kpi-card"><div class="kpi-label">Tracked Products</div><div class="kpi-value">${k.total_products}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Historical Records</div><div class="kpi-value">${fmtNum(k.total_records)}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Daily Average (All Products)</div><div class="kpi-value">${k.daily_avg} units/day</div><div class="kpi-sub">${k.per_product_daily_avg} avg per product</div></div>
+          <div class="kpi-card"><div class="kpi-label">Highest-Selling Product</div><div class="kpi-value">${escapeHtml(k.highest_product)}</div><div class="kpi-sub">${fmtNum(k.highest_total)} total units</div></div>
+          <div class="kpi-card"><div class="kpi-label">Lowest-Selling Product</div><div class="kpi-value">${escapeHtml(k.lowest_product)}</div><div class="kpi-sub">${fmtNum(k.lowest_total)} total units</div></div>
+          <div class="kpi-card"><div class="kpi-label">Recent 30D Daily Avg</div><div class="kpi-value">${k.recent_30_avg} units/day</div><div class="kpi-sub">${sign}${k.recent_delta_pct}% vs prior 30D</div></div>
+          <div class="kpi-card"><div class="kpi-label">Saved Model Bundle</div><div class="kpi-value">${k.model_count > 0 ? `Ready (${k.model_count} models)` : "Not Trained"}</div></div>
+        </div>
+        <div class="card">
+          <h3>Overall Daily Sales Trend</h3>
+          <div id="chart-ov-trend"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><h3>Product-Wise Sales Comparison</h3><div id="chart-ov-products"></div></div>
+          <div class="card"><h3>Recent 90-Day Sales Trends by Product</h3><div id="chart-ov-recent"></div></div>
+        </div>
+      `;
+
+      const dates = data.daily_total.map(d => d.Date);
+      Plotly.newPlot("chart-ov-trend", [
+        { x: dates, y: data.daily_total.map(d => d.Units_Sold), name: "Daily Total Units", mode: "lines", line: { color: "#93C5FD", width: 1.5 } },
+        { x: dates, y: data.daily_total.map(d => d.MA_30), name: "30-Day Moving Average", mode: "lines", line: { color: "#1D4ED8", width: 2.5 } },
+      ], baseLayout(370, { title: "Combined Daily Units Sold Across All Products", yaxis: { title: "Units Sold", gridcolor: "#F1F5F9" } }), { responsive: true });
+
+      Plotly.newPlot("chart-ov-products", [{
+        x: data.product_totals.map(p => p.Total_Units),
+        y: data.product_totals.map(p => p.Product),
+        type: "bar",
+        orientation: "h",
+        marker: { color: data.product_totals.map((p, i) => productColor(p.Product, i)) },
+        text: data.product_totals.map(p => fmtNum(p.Total_Units)),
+        textposition: "outside",
+      }], baseLayout(360, { title: "Total Historical Units by Product", yaxis: { autorange: "reversed", gridcolor: "#F1F5F9" } }), { responsive: true });
+
+      const byProd = {};
+      data.recent_90_series.forEach(r => {
+        (byProd[r.Product] ||= []).push(r);
+      });
+      const traces90 = Object.keys(byProd).sort().map((p, i) => ({
+        x: byProd[p].map(r => r.Date),
+        y: byProd[p].map(r => r.Units_Sold),
+        name: p,
+        mode: "lines",
+        line: { color: productColor(p, i), width: 2 },
+      }));
+      Plotly.newPlot("chart-ov-recent", traces90, baseLayout(360, { title: "Last 90 Days Daily Units Sold" }), { responsive: true });
+    }
+
+    async function renderHistorical(root) {
+      const init = await apiFetch("/api/historical");
+      root.innerHTML = `
+        ${renderHeader("Historical Sales Analysis", "Explore daily, weekly, and monthly sales patterns and compare product performance across custom date windows.", "Time-Series Explorer")}
+        <div class="card">
+          <div class="controls-row">
+            <div class="field" style="flex:1;">
+              <label>Products</label>
+              <div class="chip-group" id="hist-prods">
+                ${init.all_products.map(p => `<label class="chip"><input type="checkbox" value="${escapeHtml(p)}" checked /> ${escapeHtml(p)}</label>`).join("")}
+              </div>
+            </div>
+            <div class="field"><label>Start Date</label><input type="date" id="hist-start" value="${init.date_min}" min="${init.date_min}" max="${init.date_max}" /></div>
+            <div class="field"><label>End Date</label><input type="date" id="hist-end" value="${init.date_max}" min="${init.date_min}" max="${init.date_max}" /></div>
+            <div class="field">
+              <label>Granularity</label>
+              <select id="hist-gran"><option>Daily</option><option>Weekly</option><option selected>Monthly</option></select>
+            </div>
+            <button class="btn btn-primary" onclick="updateHistorical()">Apply Filters</button>
+          </div>
+        </div>
+        <div class="card"><div id="chart-hist-main"></div></div>
+        <div class="grid-2">
+          <div class="card"><div id="chart-hist-dow"></div></div>
+          <div class="card"><div id="chart-hist-yr"></div></div>
+        </div>
+        <div class="card"><h3>Filtered Product Summary Statistics</h3><div id="hist-stats-table"></div></div>
+      `;
+      await updateHistorical();
+    }
+
+    async function updateHistorical() {
+      const prods = [...document.querySelectorAll("#hist-prods input:checked")].map(el => el.value);
+      const start = document.getElementById("hist-start").value;
+      const end = document.getElementById("hist-end").value;
+      const gran = document.getElementById("hist-gran").value;
+      const qs = new URLSearchParams({ products: prods.join(","), start_date: start, end_date: end, granularity: gran });
+      const data = await apiFetch(`/api/historical?${qs}`);
+
+      const grouped = {};
+      data.series.forEach(r => { (grouped[r.Product] ||= []).push(r); });
+      const traces = Object.keys(grouped).sort().map((p, i) => ({
+        x: grouped[p].map(r => r.Date),
+        y: grouped[p].map(r => r.Units_Sold),
+        name: p,
+        mode: "lines",
+        line: { color: productColor(p, i), width: 2 },
+      }));
+      Plotly.newPlot("chart-hist-main", traces, baseLayout(400, { title: `${gran} Sales Comparison` }), { responsive: true });
+
+      const dowProds = {};
+      data.weekday_avg.forEach(r => { (dowProds[r.Product] ||= []).push(r); });
+      Plotly.newPlot("chart-hist-dow", Object.keys(dowProds).sort().map((p, i) => ({
+        x: dowProds[p].map(r => r.Day_Name),
+        y: dowProds[p].map(r => r.Units_Sold),
+        name: p,
+        type: "bar",
+        marker: { color: productColor(p, i) },
+      })), baseLayout(350, { title: "Average Sales by Day of Week", barmode: "group" }), { responsive: true });
+
+      const yrProds = {};
+      data.yearly_summary.forEach(r => { (yrProds[r.Product] ||= []).push(r); });
+      Plotly.newPlot("chart-hist-yr", Object.keys(yrProds).sort().map((p, i) => ({
+        x: yrProds[p].map(r => String(r.Year)),
+        y: yrProds[p].map(r => r.Units_Sold),
+        name: p,
+        type: "bar",
+        marker: { color: productColor(p, i) },
+      })), baseLayout(350, { title: "Total Annual Sales by Product", barmode: "group" }), { responsive: true });
+
+      document.getElementById("hist-stats-table").innerHTML = renderTable(data.product_stats);
+    }
+
+    async function renderTraining(root) {
+      const data = await apiFetch("/api/models");
+      const cfg = data.config || {};
+      root.innerHTML = `
+        ${renderHeader("AI Model Training", "Train per-product Scikit-learn and XGBoost models chronologically, compare against naive baselines, and save the winning bundle.", "Leak-Free Chronological Pipeline")}
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+            <div>
+              <strong>Training Configuration</strong>
+              <div style="font-size:0.86rem; color:var(--muted); margin-top:0.2rem;">
+                Dataset: <code>${escapeHtml(healthState.dataset_source_name)}</code> • Last 90 days holdout test • 5-fold TimeSeriesSplit CV
+              </div>
+            </div>
+            <button class="btn btn-primary" id="train-btn" onclick="triggerTraining()">Train / Retrain All Models</button>
+          </div>
+          <div id="train-feedback" style="margin-top:0.85rem;"></div>
+        </div>
+        ${data.loaded ? `
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Last Trained (UTC)</div><div class="kpi-value" style="font-size:1.1rem;">${escapeHtml(cfg.trained_at_utc || "N/A")}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Last Observed Date</div><div class="kpi-value" style="font-size:1.1rem;">${escapeHtml(cfg.last_observed_date || "N/A")}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Holdout Test Window</div><div class="kpi-value" style="font-size:1.1rem;">${cfg.test_days || 90} days</div></div>
+            <div class="kpi-card"><div class="kpi-label">XGBoost Status</div><div class="kpi-value" style="font-size:1.1rem;">${cfg.xgboost_included ? "Enabled" : "Unavailable"}</div></div>
+          </div>
+          <div class="card"><h3>Selected Best Model per Product</h3>${renderTable(data.best_summary)}</div>
+          <div class="card"><h3>Full Model &amp; Baseline Evaluation Comparison</h3>${renderTable(data.metrics)}</div>
+        ` : `<div class="notice notice-warn">No trained bundle currently loaded. Click <strong>Train / Retrain All Models</strong> above.</div>`}
+      `;
+    }
+
+    async function triggerTraining() {
+      const btn = document.getElementById("train-btn");
+      const fb = document.getElementById("train-feedback");
+      btn.disabled = true;
+      btn.textContent = "Training models chronologically...";
+      fb.innerHTML = `<div class="notice notice-info">Running TimeSeriesSplit cross-validation and 90-day recursive holdout evaluation across all products. Please wait...</div>`;
+      try {
+        await apiFetch("/api/train", { method: "POST" });
+        await refreshHealth();
+        await renderTraining(document.getElementById("page-root"));
+      } catch (err) {
+        fb.innerHTML = `<div class="notice notice-danger">Training error: ${escapeHtml(err.message)}</div>`;
+        btn.disabled = false;
+        btn.textContent = "Train / Retrain All Models";
+      }
+    }
+
+    async function renderForecast(root) {
+      if (!healthState.model_loaded) {
+        root.innerHTML = renderHeader("Future Sales Prediction", "Generate recursive multi-step forecasts.", "Forecasting") +
+          `<div class="notice notice-warn">Train models first on the <strong>AI Model Training</strong> page.</div>`;
+        return;
+      }
+      const init = await apiFetch("/api/forecast?horizon=30");
+      root.innerHTML = `
+        ${renderHeader("Future Sales Prediction", "Recursive multi-step daily sales forecasts beginning after the final historical date without using future actuals.", "Recursive Multi-Step Forecasting")}
+        <div class="card">
+          <div class="controls-row">
+            <div class="field">
+              <label>Forecast Horizon</label>
+              <select id="fc-horizon">
+                <option value="7">Next 7 days</option>
+                <option value="30" selected>Next 30 days</option>
+                <option value="60">Next 60 days</option>
+                <option value="90">Next 90 days</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Model Strategy</label>
+              <select id="fc-algo">
+                ${init.available_algorithms.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field" style="flex:1;">
+              <label>Products</label>
+              <div class="chip-group" id="fc-prods">
+                ${init.all_products.map(p => `<label class="chip"><input type="checkbox" value="${escapeHtml(p)}" checked /> ${escapeHtml(p)}</label>`).join("")}
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="updateForecast()">Generate Forecast</button>
+            <a class="btn btn-secondary" id="fc-download" href="/api/forecast/csv?horizon=30" download>Download CSV</a>
+          </div>
+        </div>
+        <div class="kpi-grid" id="fc-kpis"></div>
+        <div class="card"><h3>Historical Context &amp; Recursive Multi-Step Forecast</h3><div id="chart-fc-main"></div></div>
+        <div class="card"><h3>Predicted Daily Sales (Wide Table)</h3><div id="fc-wide-table"></div></div>
+        <div class="grid-2">
+          <div class="card"><h3>Predicted Weekly Demand</h3><div id="chart-fc-weekly"></div><div id="fc-weekly-table" style="margin-top:0.75rem;"></div></div>
+          <div class="card"><h3>Predicted Monthly Demand</h3><div id="chart-fc-monthly"></div><div id="fc-monthly-table" style="margin-top:0.75rem;"></div></div>
+        </div>
+        <div class="card" id="fc-overlay-card"><h3>Holdout Test Validation (Actual vs. Predicted)</h3><div id="chart-fc-overlay"></div></div>
+      `;
+      renderForecastData(init);
+    }
+
+    async function updateForecast() {
+      const horizon = document.getElementById("fc-horizon").value;
+      const algo = document.getElementById("fc-algo").value;
+      const prods = [...document.querySelectorAll("#fc-prods input:checked")].map(el => el.value);
+      const qs = new URLSearchParams({ horizon, products: prods.join(","), algorithm: algo });
+      document.getElementById("fc-download").href = `/api/forecast/csv?${qs}`;
+      const data = await apiFetch(`/api/forecast?${qs}`);
+      renderForecastData(data);
+    }
+
+    function renderForecastData(data) {
+      document.getElementById("fc-kpis").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Forecast Window</div><div class="kpi-value" style="font-size:1.1rem;">${escapeHtml(data.start_date)} to ${escapeHtml(data.end_date)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Horizon</div><div class="kpi-value">${data.horizon} days</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Predicted Demand</div><div class="kpi-value">${fmtNum(data.total_predicted_units)} units</div></div>
+        <div class="kpi-card"><div class="kpi-label">Avg Predicted Daily Total</div><div class="kpi-value">${(data.total_predicted_units / data.horizon).toFixed(1)} units/day</div></div>
+      `;
+
+      const traces = [];
+      const histByP = {};
+      data.recent_history.forEach(r => { (histByP[r.Product] ||= []).push(r); });
+      const fcByP = {};
+      data.daily_long.forEach(r => { (fcByP[r.Product] ||= []).push(r); });
+      data.products.forEach((p, i) => {
+        const col = productColor(p, i);
+        if (histByP[p]) {
+          traces.push({ x: histByP[p].map(r => r.Date), y: histByP[p].map(r => r.Units_Sold), name: `${p} (Actual)`, mode: "lines", line: { color: col, width: 1.5 }, opacity: 0.45 });
+        }
+        if (fcByP[p]) {
+          traces.push({ x: fcByP[p].map(r => r.Date), y: fcByP[p].map(r => r.Predicted_Units_Sold), name: `${p} (Forecast)`, mode: "lines+markers", marker: { size: 4 }, line: { color: col, width: 2.5, dash: "dash" } });
+        }
+      });
+      Plotly.newPlot("chart-fc-main", traces, baseLayout(420, { title: `Next ${data.horizon}-Day Forecast by Product` }), { responsive: true });
+
+      document.getElementById("fc-wide-table").innerHTML = renderTable(data.daily_wide);
+
+      const wkByP = {};
+      data.weekly.forEach(r => { (wkByP[r.Product] ||= []).push(r); });
+      Plotly.newPlot("chart-fc-weekly", Object.keys(wkByP).sort().map((p, i) => ({
+        x: wkByP[p].map(r => r.Week_Label),
+        y: wkByP[p].map(r => r.Predicted_Weekly_Units),
+        name: p,
+        type: "bar",
+        marker: { color: productColor(p, i) },
+      })), baseLayout(320, { barmode: "group" }), { responsive: true });
+      document.getElementById("fc-weekly-table").innerHTML = renderTable(data.weekly);
+
+      const moByP = {};
+      data.monthly.forEach(r => { (moByP[r.Product] ||= []).push(r); });
+      Plotly.newPlot("chart-fc-monthly", Object.keys(moByP).sort().map((p, i) => ({
+        x: moByP[p].map(r => r.Month_Label),
+        y: moByP[p].map(r => r.Predicted_Monthly_Units),
+        name: p,
+        type: "bar",
+        marker: { color: productColor(p, i) },
+      })), baseLayout(320, { barmode: "group" }), { responsive: true });
+      document.getElementById("fc-monthly-table").innerHTML = renderTable(data.monthly);
+
+      const ovTraces = [];
+      const ovByP = {};
+      (data.test_overlay || []).forEach(r => { (ovByP[r.Product] ||= []).push(r); });
+      Object.keys(ovByP).sort().forEach((p, i) => {
+        const col = productColor(p, i);
+        ovTraces.push({ x: ovByP[p].map(r => r.Date), y: ovByP[p].map(r => r.Actual_Units_Sold), name: `${p} Actual`, mode: "lines", line: { color: col, width: 2 } });
+        ovTraces.push({ x: ovByP[p].map(r => r.Date), y: ovByP[p].map(r => r.Predicted_Units_Sold), name: `${p} Predicted`, mode: "lines", line: { color: col, width: 2, dash: "dot" } });
+      });
+      if (ovTraces.length > 0) {
+        document.getElementById("fc-overlay-card").style.display = "block";
+        Plotly.newPlot("chart-fc-overlay", ovTraces, baseLayout(370, { title: "90-Day Holdout Test: Actual vs. Recursive Prediction" }), { responsive: true });
+      } else {
+        document.getElementById("fc-overlay-card").style.display = "none";
+      }
+    }
+
+    async function renderInventory(root) {
+      if (!healthState.model_loaded) {
+        root.innerHTML = renderHeader("Inventory Insights", "Translate forecasts into stock sufficiency planning.", "Inventory Intelligence") +
+          `<div class="notice notice-warn">Train models first on the <strong>AI Model Training</strong> page.</div>`;
+        return;
+      }
+      const init = await apiFetch("/api/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_stock: {}, safety_buffer_pct: 10 }),
+      });
+
+      const defaultInputs = init.demand_summary.map(row => ({
+        product: row.Product,
+        stock: Math.round(row.Predicted_Daily_Demand * 14),
+      }));
+
+      root.innerHTML = `
+        ${renderHeader("Inventory Insights", "Convert predicted product demand into actionable stock requirements and user-entered inventory coverage checks.", "Demand vs. User-Entered Stock")}
+        <div class="notice notice-info">
+          <strong>Important Distinction:</strong> The AI model estimates <strong>predicted customer demand</strong> only. The system does <strong>not</strong> know actual warehouse inventory unless you enter your current stock quantities below.
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Highest-Demanding Product</div><div class="kpi-value">${escapeHtml(init.highest_demand_product)}</div><div class="kpi-sub">${fmtNum(init.highest_demand_monthly)} units / 30D</div></div>
+          <div class="kpi-card"><div class="kpi-label">Lowest-Demanding Product</div><div class="kpi-value">${escapeHtml(init.lowest_demand_product)}</div><div class="kpi-sub">${fmtNum(init.lowest_demand_monthly)} units / 30D</div></div>
+          <div class="kpi-card"><div class="kpi-label">Increasing Demand</div><div class="kpi-value" style="font-size:1.1rem;">${escapeHtml(init.increasing_products.join(", ") || "None")}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Decreasing Demand</div><div class="kpi-value" style="font-size:1.1rem;">${escapeHtml(init.decreasing_products.join(", ") || "None")}</div></div>
+        </div>
+        <div class="card"><h3>Predicted Demand &amp; Stock Requirements (7 / 30 / 90 Days)</h3><div id="chart-inv-req"></div>${renderTable(init.demand_summary)}</div>
+        <div class="card">
+          <h3>Enter Your Current Available Stock</h3>
+          <div class="controls-row">
+            ${defaultInputs.map(item => `
+              <div class="field"><label>${escapeHtml(item.product)} (units)</label><input type="number" min="0" step="10" class="inv-stock-input" data-product="${escapeHtml(item.product)}" value="${item.stock}" /></div>
+            `).join("")}
+            <div class="field"><label>Safety Buffer (%)</label><input type="number" min="0" max="50" step="5" id="inv-buffer" value="10" /></div>
+            <button class="btn btn-primary" onclick="updateInventory()">Calculate Stock Coverage</button>
+          </div>
+          <div id="inv-alerts"></div>
+          <div id="chart-inv-cov"></div>
+          <div id="inv-suff-table" style="margin-top:0.85rem;"></div>
+        </div>
+      `;
+
+      Plotly.newPlot("chart-inv-req", [
+        { x: init.demand_summary.map(r => r.Product), y: init.demand_summary.map(r => r.Est_Stock_7D), name: "Next 7 Days", type: "bar", marker: { color: "#0EA5E9" } },
+        { x: init.demand_summary.map(r => r.Product), y: init.demand_summary.map(r => r.Est_Stock_30D), name: "Next 30 Days", type: "bar", marker: { color: "#2563EB" } },
+        { x: init.demand_summary.map(r => r.Product), y: init.demand_summary.map(r => r.Est_Stock_90D), name: "Next 90 Days", type: "bar", marker: { color: "#1E293B" } },
+      ], baseLayout(350, { barmode: "group", title: "Estimated Stock Requirement by Horizon" }), { responsive: true });
+
+      await updateInventory();
+    }
+
+    async function updateInventory() {
+      const current_stock = {};
+      document.querySelectorAll(".inv-stock-input").forEach(el => {
+        current_stock[el.dataset.product] = Number(el.value || 0);
+      });
+      const safety_buffer_pct = Number(document.getElementById("inv-buffer").value || 0);
+      const data = await apiFetch("/api/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_stock, safety_buffer_pct }),
+      });
+
+      const alerts = data.stock_sufficiency.filter(r => r.Days_Covered < 30);
+      document.getElementById("inv-alerts").innerHTML = alerts.length > 0
+        ? `<div class="notice notice-warn"><strong>Potential Shortage Warnings:</strong> ${alerts.map(a => `${escapeHtml(a.Product)}: ${escapeHtml(a.Coverage_Estimate)} (${escapeHtml(a.Status)})`).join(" • ")}</div>`
+        : `<div class="notice notice-success">All entered stock levels cover at least 30 days of buffered predicted demand.</div>`;
+
+      Plotly.newPlot("chart-inv-cov", [{
+        x: data.stock_sufficiency.map(r => r.Days_Numeric),
+        y: data.stock_sufficiency.map(r => r.Product),
+        type: "bar",
+        orientation: "h",
+        marker: {
+          color: data.stock_sufficiency.map(r => r.Days_Covered < 7 ? "#EF4444" : (r.Days_Covered < 30 ? "#F59E0B" : "#10B981")),
+        },
+      }], baseLayout(320, { title: "Estimated Days of Inventory Cover" }), { responsive: true });
+
+      document.getElementById("inv-suff-table").innerHTML = renderTable(data.stock_sufficiency);
+    }
+
+    async function renderDataset(root) {
+      const data = await apiFetch("/api/dataset");
+      const q = data.quality_report;
+      root.innerHTML = `
+        ${renderHeader("Dataset Management", "Upload a new CSV sales dataset, inspect automated schema validation, missing values, duplicates, and statistics.", "Data Validation & Quality Audit")}
+        <div class="card">
+          <h3>Upload Custom Sales CSV</h3>
+          <p style="font-size:0.86rem; color:var(--muted);">Required columns: <code>Date</code>, <code>Product</code>, <code>Units_Sold</code>. Calendar columns are generated automatically if omitted.</p>
+          <div class="controls-row">
+            <input type="file" id="csv-file" accept=".csv" />
+            <button class="btn btn-primary" onclick="uploadCsv()">Upload &amp; Validate</button>
+            <button class="btn btn-secondary" onclick="resetDataset()">Restore Default Synthetic Dataset</button>
+          </div>
+          <div id="ds-upload-msg"></div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Raw / Clean Rows</div><div class="kpi-value">${fmtNum(q.raw_rows)} / ${fmtNum(q.clean_rows)}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Date Range</div><div class="kpi-value" style="font-size:1.05rem;">${escapeHtml(q.date_min)} → ${escapeHtml(q.date_max)}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Missing Values / Duplicates</div><div class="kpi-value">${q.total_missing_values} / ${q.exact_duplicates}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Negative Sales / Missing Dates</div><div class="kpi-value">${q.negative_units} / ${q.total_missing_dates}</div></div>
+        </div>
+        <div class="card"><h3>Validation Log</h3><ul>${q.validation_messages.map(m => `<li>${escapeHtml(m)}</li>`).join("")}</ul></div>
+        <div class="card"><h3>Per-Product Dataset Statistics</h3>${renderTable(q.product_stats)}</div>
+        <div class="card"><h3>Dataset Preview (First 50 Clean Rows)</h3>${renderTable(data.preview)}</div>
+      `;
+    }
+
+    async function uploadCsv() {
+      const fileInput = document.getElementById("csv-file");
+      const msg = document.getElementById("ds-upload-msg");
+      if (!fileInput.files || fileInput.files.length === 0) {
+        msg.innerHTML = `<div class="notice notice-warn">Please select a CSV file first.</div>`;
+        return;
+      }
+      const form = new FormData();
+      form.append("file", fileInput.files[0]);
+      try {
+        await apiFetch("/api/dataset/upload", { method: "POST", body: form });
+        await refreshHealth();
+        await renderDataset(document.getElementById("page-root"));
+      } catch (err) {
+        msg.innerHTML = `<div class="notice notice-danger">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function resetDataset() {
+      await apiFetch("/api/dataset/reset", { method: "POST" });
+      await refreshHealth();
+      await renderDataset(document.getElementById("page-root"));
+    }
+
+    async function renderPerformance(root, selectedProd = "") {
+      const url = selectedProd ? `/api/models?product=${encodeURIComponent(selectedProd)}` : "/api/models";
+      const data = await apiFetch(url);
+      if (!data.loaded) {
+        root.innerHTML = renderHeader("Model Performance", "Compare evaluation metrics across algorithms and inspect actual vs. predicted sales.", "Evaluation & Diagnostics") +
+          `<div class="notice notice-warn">Train models first on the <strong>AI Model Training</strong> page.</div>`;
+        return;
+      }
+      const algos = [...new Set(data.metrics.map(m => m.Algorithm))];
+      const byAlgo = {};
+      data.metrics.forEach(m => { (byAlgo[m.Algorithm] ||= []).push(m); });
+
+      root.innerHTML = `
+        ${renderHeader("Model Performance", "Compare MAE, MSE, RMSE, and R² across all five products and inspect leak-free 90-day holdout predictions.", "Evaluation & Diagnostics")}
+        <div class="card"><h3>Best-Performing Model per Product</h3>${renderTable(data.best_summary)}</div>
+        <div class="grid-2">
+          <div class="card"><div id="chart-perf-rmse"></div></div>
+          <div class="card"><div id="chart-perf-mae"></div></div>
+        </div>
+        <div class="card"><div id="chart-perf-r2"></div></div>
+        <div class="card">
+          <div class="controls-row" style="justify-content:space-between;">
+            <h3 style="margin:0;">Actual vs. Predicted Holdout Sales</h3>
+            <div class="field">
+              <label>Inspect Product</label>
+              <select id="perf-prod" onchange="renderPerformance(document.getElementById('page-root'), this.value)">
+                ${data.products.map(p => `<option value="${escapeHtml(p)}" ${p === data.selected_product ? "selected" : ""}>${escapeHtml(p)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div id="chart-perf-avp"></div>
+        </div>
+        <div class="card"><h3>Full Evaluation Table</h3>${renderTable(data.metrics)}</div>
+        <div class="card">
+          <h3>Understanding Evaluation Metrics (Beginner Guide)</h3>
+          <div class="grid-2">
+            ${Object.entries(data.metric_explanations).map(([k, info]) => `
+              <div style="border:1px solid var(--border); border-radius:10px; padding:0.85rem;">
+                <strong>${escapeHtml(k)} — ${escapeHtml(info.full_name)}</strong>
+                <div style="font-size:0.85rem; color:var(--muted); margin-top:0.3rem;">${escapeHtml(info.meaning)}</div>
+                <div style="font-size:0.82rem; color:var(--primary); margin-top:0.3rem;"><em>${escapeHtml(info.interpretation)}</em></div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      Plotly.newPlot("chart-perf-rmse", algos.map(a => ({
+        x: byAlgo[a].map(r => r.Product), y: byAlgo[a].map(r => r.RMSE), name: a, type: "bar", marker: { color: ALGO_COLORS[a] || "#64748B" },
+      })), baseLayout(350, { barmode: "group", title: "RMSE Comparison (Lower is Better)" }), { responsive: true });
+
+      Plotly.newPlot("chart-perf-mae", algos.map(a => ({
+        x: byAlgo[a].map(r => r.Product), y: byAlgo[a].map(r => r.MAE), name: a, type: "bar", marker: { color: ALGO_COLORS[a] || "#64748B" },
+      })), baseLayout(350, { barmode: "group", title: "MAE Comparison (Lower is Better)" }), { responsive: true });
+
+      Plotly.newPlot("chart-perf-r2", algos.map(a => ({
+        x: byAlgo[a].map(r => r.Product), y: byAlgo[a].map(r => r.R2), name: a, type: "bar", marker: { color: ALGO_COLORS[a] || "#64748B" },
+      })), baseLayout(330, { barmode: "group", title: "R² Score Comparison (Higher is Better)" }), { responsive: true });
+
+      const testRows = data.test_predictions || [];
+      if (testRows.length > 0) {
+        const testByAlgo = {};
+        testRows.forEach(r => { (testByAlgo[r.Algorithm] ||= []).push(r); });
+        const firstAlgo = Object.keys(testByAlgo)[0];
+        const avpTraces = [{
+          x: testByAlgo[firstAlgo].map(r => r.Date),
+          y: testByAlgo[firstAlgo].map(r => r.Actual_Units_Sold),
+          name: "Actual Sales",
+          mode: "lines",
+          line: { color: "#0F172A", width: 2.5 },
+        }];
+        const bestAlgo = data.best_algorithm_by_product[data.selected_product];
+        Object.keys(testByAlgo).forEach(a => {
+          avpTraces.push({
+            x: testByAlgo[a].map(r => r.Date),
+            y: testByAlgo[a].map(r => r.Predicted_Units_Sold),
+            name: a === bestAlgo ? `${a} (Best)` : a,
+            mode: "lines",
+            line: { color: ALGO_COLORS[a] || "#64748B", width: a === bestAlgo ? 2.5 : 1.5, dash: a === bestAlgo ? "solid" : "dot" },
+          });
+        });
+        Plotly.newPlot("chart-perf-avp", avpTraces, baseLayout(380, { title: `${data.selected_product} — 90-Day Holdout Actual vs. Predicted` }), { responsive: true });
+      }
+    }
+
+    navigate("overview");
+  </script>
+</body>
+</html>
