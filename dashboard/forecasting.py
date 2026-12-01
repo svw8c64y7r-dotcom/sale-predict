@@ -11,6 +11,8 @@ import streamlit as st
 
 from dashboard.ui_helpers import (
     apply_chart_theme,
+    cached_generate_forecasts,
+    get_bundle_cache_key,
     get_product_color,
     render_page_header,
 )
@@ -19,7 +21,6 @@ from src.forecasting import (
     VALID_HORIZONS,
     aggregate_monthly_forecast,
     aggregate_weekly_forecast,
-    generate_forecasts,
     save_forecast_outputs,
 )
 
@@ -96,10 +97,11 @@ def render_forecasting_page(
     )
 
     try:
-        long_df, wide_df = generate_forecasts(
-            bundle=bundle,
+        long_df, wide_df = cached_generate_forecasts(
+            _bundle=bundle,
+            cache_key=get_bundle_cache_key(bundle),
             horizon_days=int(horizon_days),
-            products=selected_products,
+            products_tuple=tuple(selected_products),
             algorithm_override=algo_choice,
         )
         save_forecast_outputs(

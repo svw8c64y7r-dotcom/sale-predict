@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from streamlit.testing.v1 import AppTest
+
+APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 PAGES = [
@@ -19,7 +23,7 @@ PAGES = [
 
 def test_all_seven_dashboard_pages_render_without_exceptions() -> None:
     """Every page in app.py must load, render widgets/charts, and raise no exceptions."""
-    at = AppTest.from_file("app.py", default_timeout=30)
+    at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert not at.exception, f"Initial page exception: {at.exception}"
 

@@ -11,14 +11,12 @@ import streamlit as st
 
 from dashboard.ui_helpers import (
     apply_chart_theme,
+    cached_demand_intelligence,
+    get_bundle_cache_key,
     get_product_color,
     render_page_header,
 )
-from src.forecasting import generate_forecasts
-from src.inventory_analysis import (
-    compute_demand_intelligence,
-    evaluate_stock_sufficiency,
-)
+from src.inventory_analysis import evaluate_stock_sufficiency
 
 
 def render_inventory_page(
@@ -49,13 +47,15 @@ def render_inventory_page(
     )
 
     try:
-        forecast_90_long, _ = generate_forecasts(bundle=bundle, horizon_days=90)
-        intel = compute_demand_intelligence(
-            forecast_90_long=forecast_90_long,
-            historical_df=clean_df,
+        cached = cached_demand_intelligence(
+            _bundle=bundle,
+            _clean_df=clean_df,
+            cache_key=f"{get_bundle_cache_key(bundle)}:{len(clean_df)}",
             trend_window_days=30,
             trend_threshold_pct=2.0,
         )
+        forecast_90_long = cached["forecast_90_long"]
+        intel = cached["intel"]
     except Exception as exc:
         st.error(f"Could not compute inventory demand intelligence: {exc}")
         return

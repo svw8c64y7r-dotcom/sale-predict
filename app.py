@@ -35,6 +35,14 @@ PAGES: list[str] = [
 ]
 
 
+@st.cache_data(show_spinner=False)
+def _load_default_dataset_cached(path_str: str):
+    """Load and preprocess the default dataset once per server process."""
+    raw_df = load_sales_csv(Path(path_str))
+    clean_df, report = preprocess_sales_data(raw_df)
+    return raw_df, clean_df, report
+
+
 def _initialize_session_state() -> None:
     """Load the default dataset and persisted Joblib model bundle on first app run."""
     if "clean_df" not in st.session_state:
@@ -44,8 +52,7 @@ def _initialize_session_state() -> None:
                 "Upload a dataset in **Dataset Management**."
             )
             st.stop()
-        raw_df = load_sales_csv(DEFAULT_DATA_PATH)
-        clean_df, report = preprocess_sales_data(raw_df)
+        raw_df, clean_df, report = _load_default_dataset_cached(str(DEFAULT_DATA_PATH))
         st.session_state["raw_df"] = raw_df
         st.session_state["clean_df"] = clean_df
         st.session_state["quality_report"] = report

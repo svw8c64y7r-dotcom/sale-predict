@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+
+from src.forecasting import generate_forecasts
+from src.inventory_analysis import compute_demand_intelligence
 
 
 PRODUCT_COLORS: dict[str, str] = {
@@ -131,6 +137,47 @@ def inject_custom_css() -> None:
             background-color: var(--secondary-background-color, #F8FAFC);
             border-right: 1px solid rgba(148, 163, 184, 0.25);
         }
+
+        /* Mobile-first responsive adjustments for phones and narrow viewports */
+        @media (max-width: 768px) {
+            .main .block-container {
+                padding: 0.85rem 0.75rem 2rem;
+                max-width: 100%;
+            }
+            .page-banner {
+                padding: 0.95rem 1rem;
+                border-radius: 12px;
+                margin-bottom: 0.9rem;
+            }
+            .page-banner h1 {
+                font-size: 1.25rem;
+            }
+            .page-banner p {
+                font-size: 0.84rem;
+            }
+            [data-testid="stHorizontalBlock"] {
+                flex-wrap: wrap !important;
+                gap: 0.6rem !important;
+            }
+            [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+                flex: 1 1 calc(50% - 0.6rem) !important;
+                min-width: 145px !important;
+                width: auto !important;
+            }
+            div[data-testid="stMetric"] {
+                padding: 0.75rem 0.85rem;
+            }
+            div[data-testid="stMetricValue"] > div {
+                font-size: 1.22rem;
+            }
+            button, [data-baseweb="select"] > div {
+                min-height: 44px;
+            }
+            [data-testid="stDataFrame"] {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -153,17 +200,18 @@ def render_page_header(title: str, subtitle: str, badge: str | None = None) -> N
 
 
 def apply_chart_theme(fig: go.Figure, height: int = 400) -> go.Figure:
-    """Apply consistent layout, gridlines, and hover formatting to Plotly figures."""
+    """Apply consistent layout, gridlines, and mobile-safe legend to Plotly figures."""
     fig.update_layout(
         height=height,
-        margin=dict(l=20, r=20, t=50, b=20),
+        autosize=True,
+        margin=dict(l=12, r=12, t=48, b=56),
         hovermode="x unified",
         legend=dict(
             orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1.0,
+            yanchor="top",
+            y=-0.18,
+            xanchor="center",
+            x=0.5,
         ),
         font=dict(family="Inter, sans-serif", size=12),
         plot_bgcolor="rgba(0, 0, 0, 0)",
@@ -172,3 +220,49 @@ def apply_chart_theme(fig: go.Figure, height: int = 400) -> go.Figure:
     fig.update_xaxes(showgrid=True, gridcolor="rgba(148, 163, 184, 0.2)")
     fig.update_yaxes(showgrid=True, gridcolor="rgba(148, 163, 184, 0.2)")
     return fig
+
+
+def get_bundle_cache_key(bundle: dict[str, Any] | None) -> str:
+    """Return a stable cache key representing the active trained model bundle."""
+    if not bundle:
+        return "none"
+    cfg = bundle.get("config", {})
+    return f"{cfg.get('trained_at_utc', '')}:{cfg.get('total_records', 0)}:{cfg.get('last_observed_date', '')}"
+
+
+@st.cache_data(show_spinner=False)
+def cached_generate_forecasts(
+    _bundle: dict[str, Any],
+    cache_key: str,
+    horizon_days: int,
+    products_tuple: tuple[str, ...],
+    algorithm_override: str,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Memoize recursive forecasts per bundle version, horizon, products, and algorithm."""
+    del cache_key
+    return generate_forecasts(
+        bundle=_bundle,
+        horizon_days=horizon_days,
+        products=list(products_tuple),
+        algorithm_override=algorithm_override,
+    )
+
+
+@st.cache_data(show_spinner=False)
+def cached_demand_intelligence(
+    _bundle: dict[str, Any],
+    _clean_df: pd.DataFrame,
+    cache_key: str,
+    trend_window_days: int = 30,
+    trend_threshold_pct: float = 2.0,
+) -> dict[str, Any]:
+    """Memoize 90-day forecast and demand intelligence across UI slider/input reruns."""
+    del cache_key
+    forecast_90_long, _ = generate_forecasts(bundle=_bundle, horizon_days=90)
+    intel = compute_demand_intelligence(
+        forecast_90_long=forecast_90_long,
+        historical_df=_clean_df,
+        trend_window_days=trend_window_days,
+        trend_threshold_pct=trend_threshold_pct,
+    )
+    return {"forecast_90_long": forecast_90_long, "intel": intel}

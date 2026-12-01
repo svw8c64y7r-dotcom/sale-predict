@@ -1,0 +1,7 @@
+fastapi>=0.115.0
+python-multipart>=0.0.9
+pandas==2.3.3
+numpy==2.3.4
+scikit-learn==1.7.2
+xgboost-cpu==3.4.1
+joblib==1.5.2

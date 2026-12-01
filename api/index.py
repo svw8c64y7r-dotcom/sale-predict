@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -55,6 +56,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 _STATE: dict[str, Any] = {
     "clean_df": None,
@@ -64,6 +66,7 @@ _STATE: dict[str, Any] = {
     "bundle": None,
     "needs_retrain": False,
 }
+_RESPONSE_CACHE: dict[tuple[Any, ...], Any] = {}
 
 
 class InventoryRequest(BaseModel):
@@ -164,8 +167,13 @@ def health_check() -> dict[str, Any]:
 def get_overview() -> dict[str, Any]:
     """Return KPI metrics and chart series for the Overview Dashboard page."""
     _ensure_loaded()
-    df: pd.DataFrame = _STATE["clean_df"]
     bundle = _STATE["bundle"]
+    trained_at = bundle["config"].get("trained_at_utc", "") if bundle else "none"
+    cache_key = ("overview", _STATE["dataset_source_name"], len(_STATE["clean_df"]), trained_at)
+    if cache_key in _RESPONSE_CACHE:
+        return _RESPONSE_CACHE[cache_key]
+
+    df: pd.DataFrame = _STATE["clean_df"]
 
     daily_total = (
         df.groupby("Date", as_index=False)["Units_Sold"]
@@ -202,7 +210,7 @@ def get_overview() -> dict[str, Any]:
     cutoff_90 = df["Date"].max() - pd.Timedelta(days=89)
     recent_90_df = df[df["Date"] >= cutoff_90].sort_values(["Date", "Product"])
 
-    return {
+    payload = {
         "kpis": {
             "total_sales": total_sales,
             "total_products": total_products,
@@ -221,6 +229,8 @@ def get_overview() -> dict[str, Any]:
         "product_totals": _df_to_records(product_totals),
         "recent_90_series": _df_to_records(recent_90_df[["Date", "Product", "Units_Sold"]]),
     }
+    _RESPONSE_CACHE[cache_key] = payload
+    return payload
 
 
 @app.get("/api/historical")
@@ -379,6 +389,7 @@ def train_models() -> dict[str, Any]:
 
     _STATE["bundle"] = bundle
     _STATE["needs_retrain"] = False
+    _RESPONSE_CACHE.clear()
     best_summary_df = build_best_model_summary(bundle["metrics_df"])
     return {
         "status": "trained",
@@ -408,6 +419,16 @@ def get_forecast(
     selected = [p.strip() for p in products.split(",") if p.strip() in available]
     if not selected:
         selected = available
+
+    cache_key = (
+        "forecast",
+        bundle["config"].get("trained_at_utc", ""),
+        horizon,
+        tuple(selected),
+        algorithm,
+    )
+    if cache_key in _RESPONSE_CACHE:
+        return _RESPONSE_CACHE[cache_key]
 
     long_df, wide_df = generate_forecasts(
         bundle=bundle,
@@ -440,7 +461,7 @@ def get_forecast(
     else:
         test_overlay = pd.DataFrame()
 
-    return {
+    payload = {
         "horizon": horizon,
         "algorithm": algorithm,
         "available_algorithms": ["Best Model (Auto-Selected)"] + bundle["config"].get("algorithms", []),
@@ -456,6 +477,8 @@ def get_forecast(
         "recent_history": _df_to_records(recent_hist),
         "test_overlay": _df_to_records(test_overlay),
     }
+    _RESPONSE_CACHE[cache_key] = payload
+    return payload
 
 
 @app.get("/api/forecast/csv")
@@ -492,8 +515,13 @@ def analyze_inventory(payload: InventoryRequest) -> dict[str, Any]:
     if bundle is None:
         raise HTTPException(status_code=400, detail="No trained model bundle loaded.")
 
-    long90, _ = generate_forecasts(bundle=bundle, horizon_days=90)
-    intel = compute_demand_intelligence(long90, _STATE["clean_df"])
+    inv_key = ("inv_base", bundle["config"].get("trained_at_utc", ""), len(_STATE["clean_df"]))
+    if inv_key in _RESPONSE_CACHE:
+        long90, intel = _RESPONSE_CACHE[inv_key]
+    else:
+        long90, _ = generate_forecasts(bundle=bundle, horizon_days=90)
+        intel = compute_demand_intelligence(long90, _STATE["clean_df"])
+        _RESPONSE_CACHE[inv_key] = (long90, intel)
     products = sorted(bundle["best_models"].keys())
     stock_map = {p: max(0.0, float(payload.current_stock.get(p, 0.0))) for p in products}
     sufficiency_df = evaluate_stock_sufficiency(
@@ -552,6 +580,7 @@ async def upload_dataset(file: UploadFile = File(...)) -> dict[str, Any]:
     _STATE["quality_report"] = report
     _STATE["dataset_source_name"] = file.filename or "uploaded_sales.csv"
     _STATE["needs_retrain"] = True
+    _RESPONSE_CACHE.clear()
 
     return {
         "status": "uploaded",
@@ -572,6 +601,7 @@ def reset_dataset() -> dict[str, Any]:
     _STATE["clean_df"] = None
     _STATE["bundle"] = None
     _STATE["needs_retrain"] = False
+    _RESPONSE_CACHE.clear()
     _ensure_loaded()
     return {"status": "reset", "source_name": _STATE["dataset_source_name"]}
 
