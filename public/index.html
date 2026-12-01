@@ -378,6 +378,7 @@
       { id: "inventory", label: "5. Inventory Insights" },
       { id: "dataset", label: "6. Dataset Management" },
       { id: "performance", label: "7. Model Performance" },
+      { id: "assistant", label: "8. AI Sales Assistant" },
     ];
 
     const PRODUCT_COLORS = {
@@ -505,6 +506,7 @@
         else if (pageId === "inventory") await renderInventory(root);
         else if (pageId === "dataset") await renderDataset(root);
         else if (pageId === "performance") await renderPerformance(root);
+        else if (pageId === "assistant") await renderAssistant(root);
       } catch (err) {
         root.innerHTML = `<div class="notice notice-danger"><strong>Error:</strong> ${escapeHtml(err.message)}</div>`;
       }
@@ -1029,6 +1031,133 @@
         });
         Plotly.newPlot("chart-perf-avp", avpTraces, baseLayout(380, { title: `${data.selected_product} — 90-Day Holdout Actual vs. Predicted` }), { responsive: true });
       }
+    }
+
+    const aiChatMessages = [];
+
+    function formatMarkdownSimple(mdText) {
+      return escapeHtml(mdText)
+        .replace(/^### (.+)$/gm, '<h4 style="margin:0.4rem 0 0.5rem; color:var(--text);">$1</h4>')
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, '<code style="background:#F1F5F9; padding:0.1rem 0.35rem; border-radius:4px;">$1</code>')
+        .replace(/^- (.+)$/gm, '<div style="margin:0.2rem 0 0.2rem 0.75rem;">• $1</div>')
+        .replace(/\n/g, "<br/>");
+    }
+
+    async function renderAssistant(root) {
+      const lastObs = healthState.date_max || "2026-11-30";
+      const d = new Date(lastObs + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() + 1);
+      const defaultFuture = d.toISOString().slice(0, 10);
+      const d25 = new Date(lastObs + "T00:00:00Z");
+      d25.setUTCDate(d25.getUTCDate() + 25);
+      const sampleDate25 = d25.toISOString().slice(0, 10);
+
+      const samples = [
+        `What will sales be for all products on ${sampleDate25}?`,
+        "Predict Bread and Milk for next 14 days",
+        "Show December 2026 forecast for every product",
+        "If I have 1200 Milk and 600 Bread, how long will stock last?",
+      ];
+
+      root.innerHTML = `
+        ${renderHeader("AI Sales Assistant", "Ask about any future day, specific products, multi-day windows, inventory sufficiency, or model accuracy.", "Conversational ML Forecast & Lookup")}
+        <div class="card">
+          <h3>Quick Lookup: Predict All Products for Any Future or Historical Date</h3>
+          <div class="controls-row">
+            <div class="field">
+              <label>Select Date</label>
+              <input type="date" id="ai-date-input" value="${defaultFuture}" min="${healthState.date_min}" />
+            </div>
+            <button class="btn btn-primary" onclick="askSelectedDate()">Predict All Products for Date</button>
+          </div>
+          <div style="font-size:0.8rem; font-weight:600; color:var(--muted); margin:0.5rem 0 0.4rem;">Try Sample Questions:</div>
+          <div class="chip-group">
+            ${samples.map(s => `<button class="chip" onclick="sendAiQuestion(${escapeHtml(JSON.stringify(s))})">${escapeHtml(s)}</button>`).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Ask the Sales AI</h3>
+          <form onsubmit="event.preventDefault(); submitAiInput();" style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+            <input type="text" id="ai-prompt-input" placeholder="e.g. What will sales be for every product on 2027-01-15?" style="flex:1; min-width:240px; padding:0.6rem 0.8rem; border:1px solid #CBD5E1; border-radius:8px; font-family:inherit; font-size:0.9rem;" />
+            <button type="submit" class="btn btn-primary" id="ai-send-btn">Ask AI</button>
+          </form>
+        </div>
+
+        <div id="ai-thread"></div>
+      `;
+      renderAiThread();
+    }
+
+    function askSelectedDate() {
+      const dt = document.getElementById("ai-date-input").value;
+      if (!dt) return;
+      sendAiQuestion(`What will sales be for all products on ${dt}?`);
+    }
+
+    function submitAiInput() {
+      const input = document.getElementById("ai-prompt-input");
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = "";
+      sendAiQuestion(q);
+    }
+
+    async function sendAiQuestion(question) {
+      aiChatMessages.push({ role: "user", text: question });
+      renderAiThread(true);
+      try {
+        const res = await apiFetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        aiChatMessages.push({ role: "assistant", result: res });
+      } catch (err) {
+        aiChatMessages.push({ role: "error", text: err.message });
+      }
+      renderAiThread(false);
+    }
+
+    function renderAiThread(loading = false) {
+      const box = document.getElementById("ai-thread");
+      if (!box) return;
+      if (aiChatMessages.length === 0) {
+        box.innerHTML = `<div class="notice notice-info">Ask about any historical date (<code>${escapeHtml(healthState.date_min)}</code> to <code>${escapeHtml(healthState.date_max)}</code>) or any future date up to 2 years ahead.</div>`;
+        return;
+      }
+
+      box.innerHTML = aiChatMessages.map((m, idx) => {
+        if (m.role === "user") {
+          return `<div class="card" style="background:#EFF6FF; border-color:#BFDBFE;"><strong>You:</strong> ${escapeHtml(m.text)}</div>`;
+        }
+        if (m.role === "error") {
+          return `<div class="notice notice-danger">${escapeHtml(m.text)}</div>`;
+        }
+        const r = m.result;
+        return `
+          <div class="card">
+            <div style="font-size:0.9rem;">${formatMarkdownSimple(r.answer)}</div>
+            ${r.chart_series && r.chart_series.length ? `<div id="ai-chart-${idx}" style="margin-top:0.85rem;"></div>` : ""}
+            ${r.table && r.table.length ? `<div style="margin-top:0.85rem;">${renderTable(r.table)}</div>` : ""}
+          </div>
+        `;
+      }).join("") + (loading ? `<div class="notice notice-info">Running trained ML models to generate your answer...</div>` : "");
+
+      aiChatMessages.forEach((m, idx) => {
+        if (m.role === "assistant" && m.result.chart_series && m.result.chart_series.length) {
+          const cs = m.result.chart_series;
+          Plotly.newPlot(`ai-chart-${idx}`, [{
+            x: cs.map(x => x.label),
+            y: cs.map(x => x.value),
+            type: "bar",
+            marker: { color: cs.map((x, i) => productColor(x.label, i)) },
+            text: cs.map(x => fmtNum(x.value)),
+            textposition: "outside",
+          }], baseLayout(300, { title: `AI Breakdown (${cs[0].kind || "Units"})`, showlegend: false }), { responsive: true });
+        }
+      });
     }
 
     navigate("overview");

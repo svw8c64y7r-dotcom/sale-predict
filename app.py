@@ -6,6 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from dashboard.ai_assistant import render_ai_assistant_page
 from dashboard.dataset_management import render_dataset_management_page
 from dashboard.forecasting import render_forecasting_page
 from dashboard.historical_analysis import render_historical_analysis_page
@@ -30,6 +31,7 @@ PAGES: list[str] = [
     "5. Inventory Insights",
     "6. Dataset Management",
     "7. Model Performance",
+    "8. AI Sales Assistant",
 ]
 
 
@@ -117,6 +119,8 @@ def main() -> None:
         render_dataset_management_page(DEFAULT_DATA_PATH)
     elif selected_page == PAGES[6]:
         render_model_performance_page(bundle)
+    elif selected_page == PAGES[7]:
+        render_ai_assistant_page(clean_df, bundle)
 
 
 if __name__ == "__main__":

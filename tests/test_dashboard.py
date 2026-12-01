@@ -13,6 +13,7 @@ PAGES = [
     "5. Inventory Insights",
     "6. Dataset Management",
     "7. Model Performance",
+    "8. AI Sales Assistant",
 ]
 
 

@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 
 from api.index import (
+    AskRequest,
     InventoryRequest,
     analyze_inventory,
+    ask_sales_ai,
     download_forecast_csv,
     get_dataset_info,
     get_forecast,
@@ -58,3 +60,8 @@ def test_fastapi_handlers_and_frontend_html():
     ds = get_dataset_info()
     assert ds["quality_report"]["is_valid"] is True
     json.dumps(ds)
+
+    ask_res = ask_sales_ai(AskRequest(question="What will sales be for every product on 2026-12-25?"))
+    assert ask_res["intent"] == "future_date"
+    assert len(ask_res["table"]) == 5
+    json.dumps(ask_res)

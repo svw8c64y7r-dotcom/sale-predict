@@ -21,6 +21,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from src.ai_assistant import answer_sales_question
 from src.data_preprocessing import DataQualityReport, load_sales_csv, preprocess_sales_data
 from src.forecasting import (
     VALID_HORIZONS,
@@ -70,6 +71,10 @@ class InventoryRequest(BaseModel):
     safety_buffer_pct: float = 0.0
 
 
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+
+
 def _df_to_records(df: pd.DataFrame) -> list[dict[str, Any]]:
     """Convert a DataFrame into JSON-safe Python records without NaN/Timestamp errors."""
     if df is None or df.empty:
@@ -108,10 +113,22 @@ def _ensure_loaded() -> None:
         _STATE["dataset_source_name"] = source_name
 
     if _STATE["bundle"] is None:
-        if RUNTIME_BUNDLE_PATH.exists():
-            _STATE["bundle"] = load_model_bundle(RUNTIME_BUNDLE_PATH)
-        elif DEFAULT_MODEL_PATH.exists():
-            _STATE["bundle"] = load_model_bundle(DEFAULT_MODEL_PATH)
+        loaded_bundle = None
+        for candidate in (RUNTIME_BUNDLE_PATH, DEFAULT_MODEL_PATH):
+            if candidate.exists():
+                try:
+                    loaded_bundle = load_model_bundle(candidate)
+                    break
+                except Exception:
+                    loaded_bundle = None
+        if loaded_bundle is None and _STATE["clean_df"] is not None:
+            STATE_DIR.mkdir(parents=True, exist_ok=True)
+            loaded_bundle = train_and_evaluate_models(
+                clean_df=_STATE["clean_df"],
+                bundle_path=RUNTIME_BUNDLE_PATH,
+                metrics_path=RUNTIME_METRICS_PATH,
+            )
+        _STATE["bundle"] = loaded_bundle
 
 
 @app.get("/")
@@ -557,3 +574,18 @@ def reset_dataset() -> dict[str, Any]:
     _STATE["needs_retrain"] = False
     _ensure_loaded()
     return {"status": "reset", "source_name": _STATE["dataset_source_name"]}
+
+
+@app.post("/api/ask")
+def ask_sales_ai(payload: AskRequest) -> dict[str, Any]:
+    """Answer natural-language questions about future dates, products, inventory, or metrics."""
+    _ensure_loaded()
+    try:
+        result = answer_sales_question(
+            question=payload.question,
+            clean_df=_STATE["clean_df"],
+            bundle=_STATE["bundle"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return result
